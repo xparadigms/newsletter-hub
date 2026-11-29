@@ -84,6 +84,27 @@ struct AnnotatedBlockView: View {
                 .padding(.top, compact ? 0 : (level <= 1 ? 32 : 20))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(item.headingID ?? "")
+        } else if case let .paragraph(text, _) = item.block, let url = Annotate.hubURL(text) {
+            Link(destination: url) {
+                HStack(spacing: 8) {
+                    Text("Industry Hub で見る · 기업 페이지")
+                    Image(systemName: "arrow.up.right")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 11)
+                .background(Color.primary, in: Capsule())
+                .foregroundStyle(Color(uiColor: .systemBackground))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if case let .paragraph(text, _) = item.block, Annotate.isSectorLine(text) {
+            Text(Rx.replace("^\\s*\\x{1F3ED}\\s*", text, with: ""))
+                .font(.system(size: Reading.base, weight: .semibold))
+                .foregroundStyle(.primary)
+                .padding(.top, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else if case let .paragraph(text, _) = item.block, Annotate.isSourceLine(text) {
             Text(linkified(Rx.replace("^\\s*\\x{1F517}\\s*", text, with: "")))
                 .font(.system(size: 12, design: .monospaced))

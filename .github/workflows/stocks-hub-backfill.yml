@@ -1,0 +1,37 @@
+name: Three Companies — Industry Hub card
+
+# Adds the sector and industry, and the Industry Hub button, to Three
+# Companies articles published before the generator wrote them itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Issue date (YYYY-MM-DD)"
+        type: string
+        required: true
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: stocks-newsletter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r ../requirements.txt
+      - name: Add the card
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ECONOMY_HUB_TOKEN: ${{ secrets.ECONOMY_HUB_TOKEN }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+          DATE: ${{ inputs.date }}
+        run: python hub_backfill.py

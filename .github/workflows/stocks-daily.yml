@@ -63,6 +63,8 @@ jobs:
         # Supabase only: no Notion mirror and no calendar event, like business.
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Adds a company the Industry Hub does not list (shared/industry_hub.py).
+          ECONOMY_HUB_TOKEN: ${{ secrets.ECONOMY_HUB_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

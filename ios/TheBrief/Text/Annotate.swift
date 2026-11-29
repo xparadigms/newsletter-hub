@@ -94,6 +94,19 @@ enum Annotate {
         text.drop { $0.isWhitespace }.hasPrefix("\u{1F517}")
     }
 
+    /// Three Companies' closing card (shared/industry_hub.py): "🏭 Sector ·
+    /// Industry", and "🏢 https://industry.heechangkang.org/…", the company's
+    /// page, shown as a button.
+    static func isSectorLine(_ text: String) -> Bool {
+        text.drop { $0.isWhitespace }.hasPrefix("\u{1F3ED}")
+    }
+
+    static func hubURL(_ text: String) -> URL? {
+        let t = text.drop { $0.isWhitespace }
+        guard t.hasPrefix("\u{1F3E2}") else { return nil }
+        return URL(string: t.dropFirst().trimmingCharacters(in: .whitespaces))
+    }
+
     static func classifyLang(_ text: String, hanLang: SourceLang = .ja) -> Lang {
         let c = scriptCounts(text)
         if c.hangul >= 3 && c.hangul > c.kana { return .ko }
@@ -266,7 +279,7 @@ enum Annotate {
                                           headingID: "h-\(out.count)-\(text.count)"))
                 continue
             }
-            if case let .paragraph(text, _) = block, isSourceLine(text) {
+            if case let .paragraph(text, _) = block, isSourceLine(text) || isSectorLine(text) || hubURL(text) != nil {
                 out.append(AnnotatedBlock(block: block, lang: nil, kicker: false))
                 continue
             }
