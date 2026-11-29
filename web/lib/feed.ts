@@ -110,3 +110,60 @@ export function exploreDraw(posts: Record<SectionKey, Post[]>, count: number): P
 }
 
 export { shuffle };
+
+/** Which article of a split issue this is: 2 for "Startup News #170 · 2/3". */
+export function partOf(series: string | null): number | null {
+  const m = series?.match(/(\d+)\s*\/\s*\d+\s*$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Home, as in the iOS app (Store.days): newest day first, each day's issues
+ *  in newsletter order (`order`) and, within a newsletter, by part — 1/3,
+ *  2/3, 3/3. Stops after the day that reaches `limit` issues. */
+export function postsByDay(
+  posts: Record<SectionKey, Post[]>,
+  order: readonly SectionKey[],
+  limit: number
+): { date: string; posts: Post[] }[] {
+  const rank = new Map(order.map((k, i) => [k, i]));
+  const byDate = new Map<string, { post: Post; i: number }[]>();
+  for (const key of order) {
+    (posts[key] ?? []).forEach((post, i) => {
+      const day = post.date ?? "";
+      if (!byDate.has(day)) byDate.set(day, []);
+      byDate.get(day)!.push({ post, i });
+    });
+  }
+  const out: { date: string; posts: Post[] }[] = [];
+  let count = 0;
+  for (const date of [...byDate.keys()].sort().reverse()) {
+    if (count >= limit) break;
+    const day = byDate.get(date)!.sort((a, b) => {
+      const r = (rank.get(a.post.section) ?? 99) - (rank.get(b.post.section) ?? 99);
+      if (r) return r;
+      const pa = partOf(a.post.series) ?? Infinity;
+      const pb = partOf(b.post.series) ?? Infinity;
+      if (pa !== pb) return pa < pb ? -1 : 1;
+      return a.i - b.i;
+    });
+    out.push({ date, posts: day.map((d) => d.post) });
+    count += day.length;
+  }
+  return out;
+}
+
+/** "Today", "Yesterday", or "Saturday, November 21" — Home's day rows.
+ *  Issue dates are Seoul calendar days, so "today" is Seoul's. */
+export function dayTitle(date: string): string {
+  if (!date) return "Undated";
+  const seoul = (offsetDays: number) =>
+    new Date(Date.now() - offsetDays * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+  if (date === seoul(0)) return "Today";
+  if (date === seoul(1)) return "Yesterday";
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
