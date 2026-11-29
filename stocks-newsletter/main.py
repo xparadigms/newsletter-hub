@@ -40,7 +40,7 @@ import requests
 # is not importable. Python only puts the *script's* directory on sys.path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from shared import audio, furigana, issue as issue_row, llm, plaintext, sources, store  # noqa: E402
+from shared import industry_hub, audio, furigana, issue as issue_row, llm, plaintext, sources, store  # noqa: E402
 
 SECTION = "stocks"
 SERIES = "Three Companies"
@@ -649,15 +649,35 @@ def split_edition(
     return companies
 
 
-def article_text(header: str, sections: dict[str, list[str]]) -> str:
-    """One company as the plain-text format plaintext.to_notion_blocks reads."""
+def article_text(
+    header: str, sections: dict[str, list[str]], hub: dict[str, Any] | None = None
+) -> str:
+    """One company as the plain-text format plaintext.to_notion_blocks reads,
+    ending on its sector and industry and its Industry Hub page when known."""
     lines = [header]
     for key, heading in PARTS:
         lines += [DIVIDER, heading, *sections.get(key, [])]
     links = [line for line in sections.get("SOURCES", []) if line.startswith(sources.MARKER)]
     if links:
         lines += [DIVIDER, "【出典】(출처)", *links]
+    if hub:
+        lines += [DIVIDER, *industry_hub.closing_lines(hub)]
     return "\n".join(lines)
+
+
+def research_for(title: str, data: dict[str, Any], i: int) -> int:
+    """Which researched company a written article is about: by the ticker in
+    its title, then its name, then its position."""
+    companies = data["companies"]
+    m = re.search(r"\(([^)]+)\)", title)
+    tickers = {t.strip().upper() for t in (m.group(1).split(",") if m else [])}
+    for k, c in enumerate(companies):
+        if {(c.get("ticker") or "").upper(), (c.get("yahoo_symbol") or "").upper()} & tickers:
+            return k
+    for k, c in enumerate(companies):
+        if (c.get("name") or "~").lower().split()[0] in title.lower():
+            return k
+    return min(i, len(companies) - 1)
 
 
 # ── Main ────────────────────────────────────────────────────────────────────
@@ -718,6 +738,18 @@ def run() -> None:
     for title, sections in companies:
         check_amounts(title, sections)
 
+    # Each company's page on the Industry Hub, added there if it is missing:
+    # its sector and industry go on the cover and the last card.
+    print("▸ Industry Hub...")
+    hubs: list[dict[str, Any] | None] = []
+    for i, (title, _) in enumerate(companies):
+        k = research_for(title, data, i)
+        p = prices[k] if k < len(prices) else None
+        usd = p.get("last_close") if p and p.get("currency") == "USD" else None
+        hub = industry_hub.entry(data["companies"][k], usd)
+        hubs.append(hub)
+        print(f"  {title.split(':')[0]}: " + (f"{industry_hub.label(hub)} · {industry_hub.page_url(hub)}" if hub else "none"))
+
     articles: list[tuple[int | str, str, str]] = []
     if request:
         # A request has no issue number and no place in the day's three. Its
@@ -725,29 +757,30 @@ def run() -> None:
         # day rewrites that one article instead of adding a second.
         symbol = re.sub(r"[^a-z0-9]", "", (data["companies"][0].get("yahoo_symbol") or "").lower())
         title, sections = companies[0]
-        text = sources.attach(article_text(headline, sections), [
+        text = sources.attach(article_text(headline, sections, hubs[0]), [
             {"url": u} for u in urls
         ])
-        articles.append((f"q{symbol or 'x'}", f"[{SERIES} · On Request] ({title})", text))
+        articles.append((f"q{symbol or 'x'}", f"[{SERIES} · On Request] ({title})", text, hubs[0]))
     else:
         number = int(os.environ.get("ISSUE_NUMBER") or 0) or store.next_issue_number(
             SECTION, today_iso, EDITION
         )
         for part, (title, sections) in enumerate(companies, start=1):
-            text = sources.attach(article_text(f"{headline} · {part}/3", sections), [
+            hub = hubs[part - 1]
+            text = sources.attach(article_text(f"{headline} · {part}/3", sections, hub), [
                 {"url": u} for u in urls
             ], label=f"links {part}/3")
-            articles.append((part, f"[{SERIES} #{number} · {part}/3] ({title})", text))
+            articles.append((part, f"[{SERIES} #{number} · {part}/3] ({title})", text, hub))
 
     if dry_run:
-        for _, raw_title, text in articles:
+        for _, raw_title, text, _ in articles:
             print("\n" + "=" * 60 + f"\n{raw_title}\n" + "=" * 60 + f"\n{text}")
         print("\n(dry run — nothing written)")
         return
 
     # Stored last to first: the list orders a day by published_at, newest on
     # top, so writing part 1 last puts it first.
-    for part, raw_title, text in reversed(articles):
+    for part, raw_title, text, hub in reversed(articles):
         print(f"▸ {raw_title}")
         blocks = plaintext.to_notion_blocks(text)
         try:
@@ -766,6 +799,8 @@ def run() -> None:
             source_format="plain",
             edition=EDITION,
             part=part,
+            # The cover's line under the title: "Materials · Gold & precious metals".
+            summary=industry_hub.label(hub) if hub else None,
         )
         try:
             print(f"  ✓ Audio: {audio.attach_audio(row['blocks'], 'ja')} block(s)")
@@ -777,7 +812,7 @@ def run() -> None:
             print(f"  ✓ Stored: {SECTION}/{stored['slug']}")
             store.ping_revalidate(SECTION, stored["slug"])
 
-    for _, raw_title, text in articles:
+    for _, raw_title, text, _ in articles:
         print("\n" + "=" * 60 + f"\n{raw_title}\n" + "=" * 60 + f"\n{text}")
 
 

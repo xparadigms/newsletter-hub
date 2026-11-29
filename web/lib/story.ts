@@ -159,7 +159,12 @@ function stockCards(
   const body = blocks.filter((a) => a.block.type !== "divider");
   if (!body.length) return [];
   // Basic info, the last 30 days, and the source links are one card each.
-  if (heading.includes("基本情報") || heading.includes("直近30日") || body.every((a) => a.lang === null)) {
+  if (
+    heading.includes("基本情報") ||
+    heading.includes("直近30日") ||
+    heading.includes("セクター") ||
+    body.every((a) => a.lang === null)
+  ) {
     return [card(body)];
   }
 

@@ -121,6 +121,16 @@ export function isSourceLine(text: string): boolean {
   return text.trimStart().startsWith("\u{1F517}");
 }
 
+/** Three Companies' closing card (shared/industry_hub.py): "\u{1F3ED} Sector ·
+ *  Industry", and "\u{1F3E2} https://industry.heechangkang.org/…", the
+ *  company's page, shown as a button. */
+export function isSectorLine(text: string): boolean {
+  return text.trimStart().startsWith("\u{1F3ED}");
+}
+export function isHubLine(text: string): boolean {
+  return /^\s*\u{1F3E2}\s*https?:\/\//u.test(text);
+}
+
 export function classifyLang(text: string, hanLang: "ja" | "zh" = "ja"): Lang {
   const { hangul, kana, han, latin } = scriptCounts(text);
   // Floor of 3 keeps single quoted foreign words inside English prose "en";
@@ -338,7 +348,10 @@ export function annotateBlocks(
     // inherited English's fate — hidden in the default reading mode — so every
     // link the generators had verified was invisible to the reader. null makes
     // it structural, like a divider, and it renders in every mode.
-    if (block.type === "paragraph" && isSourceLine(block.text)) {
+    if (
+      block.type === "paragraph" &&
+      (isSourceLine(block.text) || isSectorLine(block.text) || isHubLine(block.text))
+    ) {
       out.push({ block, lang: null, kicker: false });
       continue;
     }

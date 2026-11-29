@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { isSourceLine } from "@/lib/text";
+import { isSourceLine, isHubLine, isSectorLine } from "@/lib/text";
 import type { AnnotatedBlock, RubySegment } from "@/lib/text";
 import type { Block, PinyinWord } from "@/lib/types";
 
@@ -229,6 +229,23 @@ export function renderAnnotated(a: AnnotatedBlock, i: number): React.ReactNode {
       <Tag key={i} id={a.headingId}>
         {headingContent(a.block.text)}
       </Tag>
+    );
+  }
+  if (a.block.type === "paragraph" && isHubLine(a.block.text)) {
+    const url = a.block.text.replace(/^\s*\u{1F3E2}\s*/u, "").trim();
+    return (
+      <p key={i} className="hub-link">
+        <a href={url} target="_blank" rel="noopener noreferrer" className="hub-link__button">
+          Industry Hub で見る · 기업 페이지 <span aria-hidden>↗</span>
+        </a>
+      </p>
+    );
+  }
+  if (a.block.type === "paragraph" && isSectorLine(a.block.text)) {
+    return (
+      <p key={i} className="sector-line">
+        {a.block.text.replace(/^\s*\u{1F3ED}\s*/u, "")}
+      </p>
     );
   }
   if (a.block.type === "paragraph" && isSourceLine(a.block.text)) {

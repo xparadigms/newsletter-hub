@@ -649,6 +649,38 @@ html[data-furigana="on"] .furigana-toggle {
   border-bottom: 1px solid var(--border-strong);
 }
 
+/* Three Companies' closing card: sector and industry, and the company's page
+   on the Industry Hub as a button. */
+.sector-line {
+  font-size: var(--text-base, 16px);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 8px 0 4px;
+}
+
+.hub-link {
+  margin: 14px 0 4px;
+}
+
+.hub-link__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--dur-fast, 0.12s) ease, opacity var(--dur-fast, 0.12s) ease;
+}
+
+.hub-link__button:active {
+  transform: scale(0.97);
+  opacity: 0.85;
+}
+
 .source-link a:active {
   color: var(--accent);
 }
