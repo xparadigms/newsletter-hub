@@ -106,6 +106,10 @@ def find(name: str, symbols: list[str]) -> dict[str, Any] | None:
     best = None
     for cid, hub_name, *_ in index:
         hub = _norm(hub_name).split()
+        # A one-word hub name only for a short name of ours: "Toyota" for
+        # "Toyota Motor", never "SBI" (Holdings) for "SBI Sumishin Net Bank".
+        if len(hub) == 1 and len(words) > 2:
+            continue
         if hub and words[: len(hub)] == hub and (best is None or len(hub) > best[0]):
             best = (len(hub), cid)
     return _details(best[1]) if best else None
